@@ -1,6 +1,6 @@
 # Full GrihaNivas stack for Coolify (Docker Compose resource).
 # MongoDB is NOT part of this file: it runs as a separate Coolify database and is
-# reached through MONGODB_URI, so turn on "Connect To Predefined Network".
+# reached through MONGODB_URI over Coolify's shared "coolify" network.
 #
 # Service names carry a "gn-" prefix so they cannot collide with other containers
 # on Coolify's shared network (Coolify has its own "redis", for example).
@@ -24,6 +24,10 @@ services:
   gn-backend:
     build: ./backend
     restart: unless-stopped
+    # "coolify" is the shared network where the MongoDB database lives.
+    networks:
+      - default
+      - coolify
     expose:
       - "5000"
     environment:
@@ -88,6 +92,10 @@ services:
       timeout: 5s
       retries: 5
       start_period: 20s
+
+networks:
+  coolify:
+    external: true
 
 volumes:
   redis_data:
