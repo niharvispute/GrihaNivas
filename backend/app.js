@@ -21,7 +21,8 @@ const forceHttps = process.env.FORCE_HTTPS === 'true';
 
 if (trustProxyEnabled) {
   // Required when running behind Nginx/ALB so req.secure uses x-forwarded-proto
-  app.set('trust proxy', 1);
+  // TRUST_PROXY_HOPS = number of proxies in front, so req.ip is the visitor's IP
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 1));
 }
 
 // ── 1. Security Headers ────────────────────────────────────────────────────

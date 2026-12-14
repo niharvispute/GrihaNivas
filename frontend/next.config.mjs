@@ -3,6 +3,7 @@ const nextConfig = {
   output: 'standalone',
   experimental: {
     middlewareClientMaxBodySize: 52428800, // 50 MB — needed for gallery/media uploads proxied through rewrites
+    proxyTimeout: 300000, // 5 min (default 30s) — large video uploads go through the /api rewrite
   },
   allowedDevOrigins: [
     'localhost',

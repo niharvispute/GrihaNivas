@@ -20,6 +20,15 @@ COPY . .
 # Uncomment the following line in case you want to disable telemetry during the build.
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# Next.js reads these during the build: the /api rewrite target and every
+# NEXT_PUBLIC_ value are fixed into the output, so runtime env is too late.
+ARG BACKEND_URL
+ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_SITE_URL
+ENV BACKEND_URL=$BACKEND_URL
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+
 RUN npm run build
 
 # Production image, copy all the files and run next
@@ -49,6 +58,8 @@ USER nextjs
 EXPOSE 3000
 
 ENV PORT=3000
+# Docker sets HOSTNAME to the container id; listen on all interfaces instead.
+ENV HOSTNAME=0.0.0.0
 
 # server.js is created by next build from the standalone output
 # https://nextjs.org/docs/pages/api-reference/next-config-js/output

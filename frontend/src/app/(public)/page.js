@@ -12,6 +12,9 @@ import { mapBuilderListToCardVM } from '@/lib/mappers/builderMapper';
 import { mapBlogListToCardVM } from '@/lib/mappers/blogMapper';
 import { mapProjectListToCardVM } from '@/lib/mappers/projectMapper';
 
+// Render on request: the backend is not reachable while the Docker image builds.
+export const dynamic = 'force-dynamic';
+
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000';
 

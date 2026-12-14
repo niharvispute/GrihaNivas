@@ -1,48 +1,93 @@
-version: "3.9"
+# Full GrihaNivas stack for Coolify (Docker Compose resource).
+# MongoDB is NOT part of this file: it runs as a separate Coolify database and is
+# reached through MONGODB_URI, so turn on "Connect To Predefined Network".
+#
+# Service names carry a "gn-" prefix so they cannot collide with other containers
+# on Coolify's shared network (Coolify has its own "redis", for example).
+#
+# No "ports:" on purpose. Coolify's proxy reaches the containers directly, and
+# publishing a port would expose it to the internet.
 
 services:
-  # Redis service for caching and session management
-  redis:
+  gn-redis:
     image: redis:7-alpine
-    container_name: bricks_redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
-    command: redis-server --appendonly yes
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}"]
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  # Backend API service
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: bricks_backend
+  gn-backend:
+    build: ./backend
     restart: unless-stopped
-    ports:
-      - "5000:5000"
-    env_file:
-      - ./backend/.env
+    expose:
+      - "5000"
     environment:
-      - NODE_ENV=production
-      - REDIS_URL=redis://redis:6379
+      NODE_ENV: production
+      PORT: 5000
+      # Visitor -> Coolify proxy -> Next.js -> backend
+      TRUST_PROXY_HOPS: 2
+      # Use letters and digits only in REDIS_PASSWORD, it is placed inside a URL.
+      REDIS_URL: redis://:${REDIS_PASSWORD}@gn-redis:6379
+      JWT_BLACKLIST_STORE: redis
+      MONGODB_URI: ${MONGODB_URI:?set MONGODB_URI}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://grihanivas.in,https://www.grihanivas.in}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-30d}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL}
+      FIREBASE_PRIVATE_KEY_BASE64: ${FIREBASE_PRIVATE_KEY_BASE64}
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY}
+      MSG91_TEMPLATE_ID: ${MSG91_TEMPLATE_ID}
+      EMAIL_HOST: ${EMAIL_HOST}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USER: ${EMAIL_USER}
+      EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+      EMAIL_FROM: ${EMAIL_FROM}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_PHONE: ${ADMIN_PHONE}
     depends_on:
-      - redis
+      gn-redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:5000/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
-  # Next.js Frontend service
-  frontend:
+  gn-frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-    container_name: bricks_frontend
+      args:
+        # Next.js bakes these in at build time.
+        BACKEND_URL: http://gn-backend:5000
+        NEXT_PUBLIC_API_BASE_URL: http://gn-backend:5000
+        NEXT_PUBLIC_SITE_URL: ${SITE_URL:-https://www.grihanivas.in}
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     environment:
-      - NODE_ENV=production
-      - BACKEND_URL=http://backend:5000
+      BACKEND_URL: http://gn-backend:5000
     depends_on:
-      - backend
+      gn-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/about"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
 volumes:
   redis_data:
