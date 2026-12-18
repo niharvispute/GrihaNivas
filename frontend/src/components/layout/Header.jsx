@@ -126,7 +126,7 @@ export default function Header() {
   return (
     <>
       <header className="sticky top-0 w-full z-50 bg-white/70 backdrop-blur-md border-b border-gray-100/50 shadow-sm">
-        <div className="grid grid-cols-2 nav:grid-cols-[auto_1fr_auto] items-center gap-x-4 lg:gap-x-6 px-4 sm:px-6 lg:px-8 py-4 max-w-7xl mx-auto">
+        <div className="grid grid-cols-2 nav:grid-cols-[auto_1fr_auto] items-center gap-x-4 lg:gap-x-6 px-4 sm:px-6 lg:px-8 py-4 max-w-[1400px] mx-auto">
           {/* Brand Logo */}
           <div className="flex justify-start min-w-0">
             <Link href="/" prefetch={false} className="text-lg nav:text-2xl font-black tracking-tighter text-slate-900 shrink-0 font-heading truncate">
@@ -135,7 +135,7 @@ export default function Header() {
           </div>
 
           {/* Desktop Navigation Links (Column 2) */}
-          <nav className="hidden nav:flex items-center justify-center gap-4 lg:gap-6 font-bold text-[11px] lg:text-xs text-slate-600 uppercase tracking-widest whitespace-nowrap font-body min-w-0 overflow-visible">
+          <nav className="hidden nav:flex items-center justify-center gap-3 2xl:gap-6 font-bold text-[11px] lg:text-xs text-slate-600 uppercase tracking-widest whitespace-nowrap font-body min-w-0 overflow-visible">
             {NAV_LINKS.map((link) => (
               <Link
                 key={link.href}
@@ -298,7 +298,7 @@ export default function Header() {
               <button
                 type="button"
                 onClick={handleOpenLogin}
-                className="bg-white border border-slate-200 text-slate-600 px-6 lg:px-8 py-2.5 lg:py-3 rounded-full text-[10px] lg:text-xs font-black uppercase tracking-widest hover:text-primary hover:border-primary/30 transition-all shadow-sm"
+                className="bg-white border border-slate-200 text-slate-600 px-4 2xl:px-8 py-2.5 lg:py-3 rounded-full text-[10px] lg:text-xs font-black uppercase tracking-widest hover:text-primary hover:border-primary/30 transition-all shadow-sm"
               >
                 Login / Register
               </button>
@@ -306,7 +306,7 @@ export default function Header() {
 
             <button
               onClick={handleListProperty}
-              className="bg-primary text-white px-6 lg:px-8 py-2.5 lg:py-3 rounded-full text-[10px] lg:text-xs font-black uppercase tracking-widest hover:bg-primary/90 transition-all shadow-lg active:scale-95"
+              className="bg-primary text-white px-4 2xl:px-8 py-2.5 lg:py-3 rounded-full text-[10px] lg:text-xs font-black uppercase tracking-widest hover:bg-primary/90 transition-all shadow-lg active:scale-95"
             >
               List Property
             </button>

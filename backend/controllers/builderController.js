@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const { uploadImage, deleteFile, deleteFiles } = require('../services/cloudinaryService');
 const { generateSlug } = require('../utils/slugify');
 const { parsePagination } = require('../utils/pagination');
@@ -432,44 +431,36 @@ const update = async (req, res, next) => {
   }
 };
 
+// No DB transaction: the self-hosted MongoDB is a standalone server, and
+// transactions need a replica set. Linked properties are deleted first and the
+// builder last, so a failure part-way leaves a builder that can be deleted again.
 const remove = async (req, res, next) => {
-  let session = null;
-
   try {
     const { id } = req.params;
 
-    let propertyMediaPublicIds = [];
-    let builderMediaPublicIds = [];
-    let deletedProperties = 0;
+    const builder = await Builder.findById(id);
+    if (!builder) throw new AppError('Builder not found', 404);
 
-    session = await mongoose.startSession();
+    const linkedProperties = await Property.find({ builder: id })
+      .select('heroImage gallery floorPlans brochure');
 
-    await session.withTransaction(async () => {
-      const builder = await Builder.findById(id).session(session);
-      if (!builder) throw new AppError('Builder not found', 404);
+    const propertyMediaPublicIds = linkedProperties
+      .flatMap((property) => [
+        property.heroImage,
+        ...(property.gallery || []),
+        ...(property.floorPlans || []),
+        property.brochure,
+      ])
+      .filter(Boolean)
+      .map((media) => media.publicId)
+      .filter(Boolean);
 
-      const linkedProperties = await Property.find({ builder: id })
-        .select('heroImage gallery floorPlans brochure')
-        .session(session);
+    const builderMediaPublicIds = [builder.logo?.publicId, builder.coverImage?.publicId].filter(Boolean);
 
-      propertyMediaPublicIds = linkedProperties
-        .flatMap((property) => [
-          property.heroImage,
-          ...(property.gallery || []),
-          ...(property.floorPlans || []),
-          property.brochure,
-        ])
-        .filter(Boolean)
-        .map((media) => media.publicId)
-        .filter(Boolean);
+    const propertyDeleteResult = await Property.deleteMany({ builder: id });
+    const deletedProperties = propertyDeleteResult.deletedCount || 0;
 
-      builderMediaPublicIds = [builder.logo?.publicId, builder.coverImage?.publicId].filter(Boolean);
-
-      const propertyDeleteResult = await Property.deleteMany({ builder: id }, { session });
-      deletedProperties = propertyDeleteResult.deletedCount || 0;
-
-      await builder.deleteOne({ session });
-    });
+    await builder.deleteOne();
 
     if (propertyMediaPublicIds.length > 0) {
       await deleteFiles(propertyMediaPublicIds, 'image').catch(() => {});
@@ -487,10 +478,6 @@ const remove = async (req, res, next) => {
     });
   } catch (err) {
     next(err);
-  } finally {
-    if (session) {
-      await session.endSession();
-    }
   }
 };
 

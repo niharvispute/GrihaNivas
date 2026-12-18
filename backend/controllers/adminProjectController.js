@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const XLSX = require('xlsx');
 const { sendSuccess, sendCreated, sendNoContent } = require('../utils/apiResponse');
 const { sendExcel, formatDate, joinList } = require('../utils/excelExport');
@@ -292,36 +291,28 @@ const update = async (req, res, next) => {
 
 // ── DELETE /api/projects/:id  [admin] ────────────────────────────────────────
 
+// No DB transaction: the self-hosted MongoDB is a standalone server, and
+// transactions need a replica set. Children are deleted first and the project
+// last, so a failure part-way leaves a project that can simply be deleted again.
 const remove = async (req, res, next) => {
-  let session = null;
   try {
     const { id } = req.params;
 
-    session = await mongoose.startSession();
-    let project = null;
-    let deletedConfigs = 0;
-    let deletedUnits = 0;
+    const found = await Project.findById(id).populate('builderId', 'name slug');
+    if (!found) throw new AppError('Project not found', 404);
 
-    await session.withTransaction(async () => {
-      project = await Project.findById(id)
-        .populate('builderId', 'name slug')
-        .session(session);
-      if (!project) throw new AppError('Project not found', 404);
+    const configs = await ProjectConfiguration.find({ projectId: id });
+    const project = { ...found.toObject(), configurations: configs };
 
-      const configs = await ProjectConfiguration.find({ projectId: id }).session(session);
-      project = { ...project.toObject(), configurations: configs };
+    const unitDeleteResult = await ProjectUnit.deleteMany({ projectId: id });
+    const deletedUnits = unitDeleteResult.deletedCount || 0;
 
-      const configIds = configs.map((c) => c._id);
-      const unitDeleteResult = await ProjectUnit.deleteMany({ projectId: id }, { session });
-      deletedUnits = unitDeleteResult.deletedCount || 0;
+    const configDeleteResult = await ProjectConfiguration.deleteMany({ projectId: id });
+    const deletedConfigs = configDeleteResult.deletedCount || 0;
 
-      const configDeleteResult = await ProjectConfiguration.deleteMany({ projectId: id }, { session });
-      deletedConfigs = configDeleteResult.deletedCount || 0;
+    await Project.deleteOne({ _id: id });
 
-      await Project.deleteOne({ _id: id }, { session });
-    });
-
-    // Cloudinary cleanup runs after the DB transaction commits
+    // Cloudinary cleanup runs after the DB records are gone
     await deleteProjectMediaDeep(project);
 
     await invalidateProjectCaches(project.slug);
@@ -333,8 +324,6 @@ const remove = async (req, res, next) => {
     });
   } catch (err) {
     next(err);
-  } finally {
-    if (session) await session.endSession();
   }
 };
 
@@ -453,34 +442,26 @@ const updateConfiguration = async (req, res, next) => {
 };
 
 const deleteConfiguration = async (req, res, next) => {
-  let session = null;
   try {
     const { configId } = req.params;
 
-    session = await mongoose.startSession();
-    let projectId = null;
-    let projectSlug = null;
-    let deletedUnits = 0;
-    let publicIds = [];
+    // No DB transaction (standalone MongoDB): units first, configuration last.
+    const config = await ProjectConfiguration.findById(configId);
+    if (!config) throw new AppError('Configuration not found', 404);
 
-    await session.withTransaction(async () => {
-      const config = await ProjectConfiguration.findById(configId).session(session);
-      if (!config) throw new AppError('Configuration not found', 404);
+    const projectId = config.projectId;
+    const project = await Project.findById(projectId).select('slug');
+    const projectSlug = project?.slug;
 
-      projectId = config.projectId;
-      const project = await Project.findById(projectId).select('slug').session(session);
-      projectSlug = project?.slug;
+    const publicIds = [
+      ...(config.floorPlans || []).map((m) => m.publicId),
+      ...(config.gallery || []).map((m) => m.publicId),
+    ].filter(Boolean);
 
-      publicIds = [
-        ...(config.floorPlans || []).map((m) => m.publicId),
-        ...(config.gallery || []).map((m) => m.publicId),
-      ].filter(Boolean);
+    const unitDeleteResult = await ProjectUnit.deleteMany({ configurationId: configId });
+    const deletedUnits = unitDeleteResult.deletedCount || 0;
 
-      const unitDeleteResult = await ProjectUnit.deleteMany({ configurationId: configId }, { session });
-      deletedUnits = unitDeleteResult.deletedCount || 0;
-
-      await ProjectConfiguration.deleteOne({ _id: configId }, { session });
-    });
+    await ProjectConfiguration.deleteOne({ _id: configId });
 
     if (publicIds.length) {
       deleteFiles(publicIds, 'image').catch(() => {});
@@ -497,8 +478,6 @@ const deleteConfiguration = async (req, res, next) => {
     });
   } catch (err) {
     next(err);
-  } finally {
-    if (session) await session.endSession();
   }
 };
 

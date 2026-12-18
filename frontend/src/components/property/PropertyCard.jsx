@@ -60,7 +60,7 @@ export default function PropertyCard({ property, variant = 'vertical' }) {
   return (
     <article className={`group relative bg-white rounded-2xl overflow-hidden border border-slate-200 hover:border-primary/25 shadow-sm hover:shadow-lg transition-all duration-500 flex ${isHorizontal ? 'flex-col lg:flex-row col-span-full' : 'flex-col h-full'}`}>
       {/* Image */}
-      <div className={`relative ${isHorizontal ? 'w-full lg:w-2/5 h-52 sm:h-64 lg:h-auto' : 'h-44 sm:h-48 flex-none'} overflow-hidden bg-gradient-to-br from-slate-100 to-slate-50`}>
+      <div className={`relative ${isHorizontal ? 'w-full lg:w-[340px] lg:flex-none lg:shrink-0 h-52 sm:h-64 lg:h-auto lg:min-h-[220px]' : 'h-44 sm:h-48 flex-none'} overflow-hidden bg-gradient-to-br from-slate-100 to-slate-50`}>
         {property.image ? (
           <CloudinaryImage
             src={property.image}
@@ -98,7 +98,7 @@ export default function PropertyCard({ property, variant = 'vertical' }) {
       </div>
 
       {/* Content */}
-      <div className={`p-3 sm:p-4 md:p-5 flex flex-col grow gap-2 sm:gap-3 ${isHorizontal ? 'lg:p-6 lg:justify-center' : 'min-h-[190px]'}`}>
+      <div className={`p-3 sm:p-4 md:p-5 flex flex-col grow gap-2 sm:gap-3 ${isHorizontal ? 'min-w-0 lg:p-6 lg:justify-center' : 'min-h-[190px]'}`}>
         {/* Title + Configuration Badge */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
